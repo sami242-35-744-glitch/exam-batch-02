@@ -173,11 +173,17 @@ const multiWriterDB = {
   ]
 };
 
-// =================== 2. STATE & BUILDER ===================
+// =================== 2. STATE & TIMER BUILDER ===================
 const questionBank = [];
 const userAnswers = {};
 let studentName = "";
 let currentFilter = { subject: "ALL", qType: "ALL" };
+
+// টাইমার সংক্রান্ত স্টেট ভ্যারিয়েবল (৩০ মিনিট সময়সীমা)
+const TOTAL_EXAM_TIME_SECONDS = 30 * 60;
+let timeRemaining = TOTAL_EXAM_TIME_SECONDS;
+let timerInterval = null;
+let elapsedTimeSeconds = 0;
 
 function buildQuestionBank() {
   let idCounter = 1;
@@ -208,7 +214,63 @@ function buildQuestionBank() {
 
 buildQuestionBank();
 
-// =================== 3. USER INTERFACE HANDLERS ===================
+// =================== 3. TIMER & TIME FORMATTING HANDLERS ===================
+function startTimer() {
+  timeRemaining = TOTAL_EXAM_TIME_SECONDS;
+  elapsedTimeSeconds = 0;
+  updateTimerDisplay();
+
+  if (timerInterval) clearInterval(timerInterval);
+
+  timerInterval = setInterval(() => {
+    timeRemaining--;
+    elapsedTimeSeconds++;
+    updateTimerDisplay();
+
+    // সময় শেষ হয়ে গেলে অটো-সাবমিট
+    if (timeRemaining <= 0) {
+      clearInterval(timerInterval);
+      alert("⏰ আপনার সময় শেষ হয়ে গেছে! উত্তরপত্র স্বয়ংক্রিয়ভাবে জমা দেওয়া হচ্ছে।");
+      submitExam();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function updateTimerDisplay() {
+  const timerElem = document.getElementById("timer-display");
+  if (!timerElem) return;
+
+  const minutes = Math.floor(timeRemaining / 60);
+  const seconds = timeRemaining % 60;
+  
+  const formattedMins = String(minutes).padStart(2, '0');
+  const formattedSecs = String(seconds).padStart(2, '0');
+  
+  timerElem.innerText = `${formattedMins}:${formattedSecs}`;
+
+  // ২ মিনিটের কম সময় বাকি থাকলে লাল সতর্কবার্তা দেখাবে
+  if (timeRemaining <= 120) {
+    timerElem.classList.add("time-warning");
+  } else {
+    timerElem.classList.remove("time-warning");
+  }
+}
+
+function formatDuration(totalSeconds) {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  if (mins === 0) return `${secs} সেকেন্ড`;
+  return `${mins} মিনিট ${secs} সেকেন্ড`;
+}
+
+// =================== 4. USER INTERFACE HANDLERS ===================
 export function startExam() {
   const nameInput = document.getElementById("student-name");
   const errorMsg = document.getElementById("name-error");
@@ -227,6 +289,8 @@ export function startExam() {
   document.getElementById("quiz-interface").style.display = "block";
   document.getElementById("display-student-name").innerText = studentName;
 
+  // পরীক্ষা শুরুর সাথে টাইমার চালু
+  startTimer();
   renderQuestions();
 }
 
@@ -246,111 +310,138 @@ export function setFilter(subject = "ALL", qType = "ALL", btnElement = null) {
   renderQuestions();
 }
 
-// =================== 4. RENDERING & EVALUATION LOGIC ===================
-function getFilteredQuestions() {
-  return questionBank.filter(q => {
+// =================== 5. RENDERING & EVALUATION LOGIC ===================
+export function renderQuestions() {
+  const container = document.getElementById("questions-container");
+  if (!container) return;
+
+  const filteredQuestions = questionBank.filter(q => {
     const matchSubject = currentFilter.subject === "ALL" || q.subject === currentFilter.subject;
     const matchType = currentFilter.qType === "ALL" || q.qType === currentFilter.qType;
     return matchSubject && matchType;
   });
-}
 
-function renderQuestions() {
-  const container = document.getElementById("quiz-container");
-  if (!container) return;
-
-  const filtered = getFilteredQuestions();
-
-  if (filtered.length === 0) {
-    container.innerHTML = `<div style="text-align: center; padding: 30px; color: #64748b;">কোনো প্রশ্ন পাওয়া যায়নি। Filter পরিবর্তন করুন।</div>`;
+  if (filteredQuestions.length === 0) {
+    container.innerHTML = `<div class="no-questions">কোনো প্রশ্ন পাওয়া যায়নি।</div>`;
     return;
   }
 
-  container.innerHTML = filtered.map((q, idx) => `
-    <div class="question-card" style="background:#fff; border-radius:12px; padding:18px; margin-bottom:16px; border:1px solid #e2e8f0; box-shadow:0 2px 4px rgba(0,0,0,0.02);">
-      <div class="badge-container" style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.8rem;">
-        <span class="badge" style="background:#e0f2fe; color:#0369a1; padding:3px 8px; border-radius:4px; font-weight:600;">${q.subject}</span>
-        <span class="badge" style="background:${q.qType === 'Math' ? '#fef3c7' : '#f1f5f9'}; color:${q.qType === 'Math' ? '#b45309' : '#475569'}; padding:3px 8px; border-radius:4px; font-weight:600;">
-          ${q.qType === 'Math' ? '🧮 Math' : '📖 Theory'}
-        </span>
-        <span style="color:#64748b; margin-left:auto;">${q.topic} | ${q.difficulty}</span>
+  let html = "";
+  filteredQuestions.forEach((q, index) => {
+    const selectedOpt = userAnswers[q.id];
+    html += `
+      <div class="question-card" id="q-card-${q.id}">
+        <div class="q-header">
+          <span class="q-number">প্রশ্ন ${index + 1} (${q.subject} - ${q.topic})</span>
+          <span class="q-badge ${q.difficulty.toLowerCase()}">${q.difficulty}</span>
+        </div>
+        <div class="q-text">${q.question}</div>
+        <div class="options-grid">
+          ${q.options.map((opt, optIdx) => `
+            <label class="option-item ${selectedOpt === optIdx ? 'selected' : ''}">
+              <input type="radio" name="question_${q.id}" value="${optIdx}" 
+                ${selectedOpt === optIdx ? 'checked' : ''} 
+                onchange="window.selectOption(${q.id}, ${optIdx})">
+              <span>${opt}</span>
+            </label>
+          `).join('')}
+        </div>
       </div>
-      <h3 style="font-size:1.05rem; margin-bottom:12px; color:#1e293b; line-height:1.4;">${idx + 1}. ${q.question}</h3>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        ${q.options.map((opt, oIdx) => `
-          <label class="option-item" style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:0.95rem;">
-            <input type="radio" name="q_${q.id}" value="${oIdx}" ${userAnswers[q.id] === oIdx ? 'checked' : ''} onchange="selectOption(${q.id}, ${oIdx})">
-            <span>${opt}</span>
-          </label>
-        `).join('')}
-      </div>
-      <div id="exp-${q.id}" class="explanation-box" style="display:none; margin-top:14px; padding:12px; background:#f8fafc; border-left:4px solid #3b82f6; border-radius:6px; font-size:0.9rem;"></div>
-    </div>
-  `).join('');
+    `;
+  });
+
+  container.innerHTML = html;
 }
 
 export function submitExam() {
-  let score = 0, correct = 0, wrong = 0, skipped = 0;
-  const filtered = getFilteredQuestions();
+  stopTimer(); // টাইমার বন্ধ করা হলো
 
-  filtered.forEach(q => {
-    const selected = userAnswers[q.id];
-    const expBox = document.getElementById(`exp-${q.id}`);
+  let correctCount = 0;
+  let wrongCount = 0;
+  let unattemptedCount = 0;
 
-    if (selected === undefined) {
-      skipped++;
-    } else if (selected === q.correct) {
-      score += 1;
-      correct++;
+  questionBank.forEach(q => {
+    const userAns = userAnswers[q.id];
+    if (userAns === undefined) {
+      unattemptedCount++;
+    } else if (userAns === q.correct) {
+      correctCount++;
     } else {
-      score -= 0.25;
-      wrong++;
-    }
-
-    if (expBox) {
-      expBox.style.display = "block";
-      const isCorrect = selected === q.correct;
-      const statusText = selected === undefined ? "উত্তর দেওয়া হয়নি" : (isCorrect ? "সঠিক উত্তর!" : "ভুল উত্তর!");
-      const statusColor = selected === undefined ? "#64748b" : (isCorrect ? "#10b981" : "#ef4444");
-
-      const writersHtml = q.multiWriters.length > 0 ? `
-        <div style="margin-top: 8px; font-size: 0.85rem; color: #475569;">
-          <strong>রেফারেন্স লেখক:</strong> ${q.multiWriters.map(w => `${w.writer} (${w.info})`).join(', ')}
-        </div>
-      ` : '';
-
-      expBox.innerHTML = `
-        <strong style="color:${statusColor};">${statusText}</strong><br>
-        <div style="margin-top:4px;"><strong>সঠিক উত্তর:</strong> ${q.options[q.correct]}</div>
-        <div style="margin-top:2px;"><strong>ব্যাখ্যা:</strong> ${q.explanation}</div>
-        ${q.shortcut ? `<div style="color:#d97706; margin-top:4px;"><strong>শর্টকাট:</strong> ${q.shortcut}</div>` : ''}
-        ${writersHtml}
-      `;
+      wrongCount++;
     }
   });
 
-  const total = filtered.length;
-  const finalScore = score > 0 ? score.toFixed(2) : "0.00";
-  const percentage = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
+  const totalQuestions = questionBank.length;
+  const marksObtained = (correctCount * 1) - (wrongCount * 0.25);
+  const percentage = ((marksObtained / totalQuestions) * 100).toFixed(2);
+  const timeTakenFormatted = formatDuration(elapsedTimeSeconds);
 
-  const resultBox = document.getElementById("result-container");
-  if (resultBox) {
-    resultBox.style.display = "block";
-    resultBox.innerHTML = `
-      <div style="padding: 20px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; text-align: center; margin-bottom: 20px;">
-        <h2 style="color: #065f46; margin-bottom:6px;">পরীক্ষার ফলাফল</h2>
-        <p>পরীক্ষার্থী: <strong>${studentName}</strong></p>
-        <h3 style="margin: 10px 0; font-size:1.5rem; color:#047857;">স্কোর: ${finalScore} / ${total} (${percentage}%)</h3>
-        <p style="font-size: 0.9rem; color: #475569;">সঠিক: ${correct}টি | ভুল: ${wrong}টি | স্কিপড: ${skipped}টি (নেগেটিভ মার্কিং: ০.২৫)</p>
+  // ডিসপ্লে সামারি আপডেট
+  document.getElementById("quiz-interface").style.display = "none";
+  const resultScreen = document.getElementById("result-screen");
+  if (resultScreen) resultScreen.style.display = "block";
+
+  const resultContainer = document.getElementById("result-summary");
+  if (resultContainer) {
+    resultContainer.innerHTML = `
+      <div class="score-card">
+        <h2>🎉 পরীক্ষা সম্পন্ন হয়েছে, ${studentName}!</h2>
+        <div class="result-stats">
+          <div class="stat-box"><strong>⏱️ মোট সময় লেগেছে:</strong> ${timeTakenFormatted}</div>
+          <div class="stat-box"><strong>📊 প্রাপ্ত নম্বর:</strong> ${marksObtained} / ${totalQuestions} (${percentage}%)</div>
+          <div class="stat-box green"><strong>✅ সঠিক উত্তর:</strong> ${correctCount}টি</div>
+          <div class="stat-box red"><strong>❌ ভুল উত্তর:</strong> ${wrongCount}টি</div>
+          <div class="stat-box yellow"><strong>⚠️ উত্তর দেওয়া হয়নি:</strong> ${unattemptedCount}টি</div>
+        </div>
       </div>
     `;
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  renderDetailedAnalysis();
 }
 
-// Bind methods to window scope for inline HTML event handlers
+function renderDetailedAnalysis() {
+  const analysisContainer = document.getElementById("detailed-analysis");
+  if (!analysisContainer) return;
+
+  let html = "<h3>📚 বিস্তারিত উত্তরপত্র ও সমাধান বিশ্লেষণ</h3>";
+  
+  questionBank.forEach((q, idx) => {
+    const userAns = userAnswers[q.id];
+    const isCorrect = userAns === q.correct;
+    const isUnattempted = userAns === undefined;
+
+    let statusClass = isCorrect ? "correct-card" : (isUnattempted ? "unattempted-card" : "wrong-card");
+    let statusBadge = isCorrect ? "✅ সঠিক" : (isUnattempted ? "⚠️ উত্তর দেওয়া হয়নি" : "❌ ভুল");
+
+    html += `
+      <div class="analysis-card ${statusClass}">
+        <div class="q-header">
+          <span><strong>${idx + 1}.</strong> ${q.question}</span>
+          <span class="status-badge">${statusBadge}</span>
+        </div>
+        <div class="options-summary">
+          ${q.options.map((opt, i) => {
+            let itemClass = "";
+            if (i === q.correct) itemClass = "correct-opt";
+            if (userAns === i && !isCorrect) itemClass = "wrong-opt";
+            return `<div class="ans-opt ${itemClass}">${opt}</div>`;
+          }).join('')}
+        </div>
+        <div class="explanation-box">
+          <p><strong>💡 ব্যাখ্যা:</strong> ${q.explanation}</p>
+          ${q.shortcut ? `<p><strong>⚡ শর্টকাট সূত্র:</strong> ${q.shortcut}</p>` : ''}
+          <p class="ref-text"><strong>📖 রেফারেন্স বই:</strong> ${q.writerRef}</p>
+        </div>
+      </div>
+    `;
+  });
+
+  analysisContainer.innerHTML = html;
+}
+
+// HTML থেকে সরাসরি ক্লিক ইভেন্ট হ্যান্ডেল করার জন্য Global Window binding
 window.startExam = startExam;
 window.selectOption = selectOption;
 window.setFilter = setFilter;
-window.filterQuestions = setFilter;
 window.submitExam = submitExam;
