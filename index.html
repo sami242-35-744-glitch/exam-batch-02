@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Golden Batch Exam : 01</title>
+  <title>Golden Batch Exam : 02</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,21 +20,21 @@
         <div class="input-field">
           <label for="student-name">তোমার নাম লেখো:</label>
           <input type="text" id="student-name" placeholder="Eshrat Hossain Ema" autocomplete="off">
-          <p id="name-error" class="error-msg">⚠️ পরীক্ষা শুরু করতে অনুগ্রহ করে তোমার নাম লেখো!</p>
+          <p id="name-error" class="error-msg" style="display: none;">⚠️ পরীক্ষা শুরু করতে অনুগ্রহ করে তোমার নাম লেখো!</p>
         </div>
         <button id="start-btn" onclick="startExam()">পরীক্ষা শুরু করো 🚀</button>
       </div>
     </div>
 
-    <!-- ২. মূল MCQ পরীক্ষা ইন্টারফেস (প্রথমে হিডেন থাকবে) -->
+    <!-- ২. মূল MCQ পরীক্ষা ইন্টারফেস -->
     <div id="quiz-interface" style="display: none;">
       <header class="quiz-header">
         <div>
-          <h2>🏆 Golden Batch Exam : 01</h2>
+          <h2>🏆 Golden Batch Exam : 02</h2>
           <p class="candidate-tag">পরীক্ষার্থী: <span id="display-student-name"></span></p>
         </div>
         <div class="timer-box">
-          ⏱️ সময় বাকি: <span id="timer">৬০:০০</span>
+          ⏱️ সময় বাকি: <span id="timer">৬০:০০</span>
         </div>
       </header>
 
@@ -54,7 +54,7 @@
       <!-- প্রশ্নের তালিকা -->
       <div id="quiz-container"></div>
 
-      <!-- সেন্টারে থাকা সাবমিট বাটন -->
+      <!-- সাবমিট বাটন -->
       <div class="submit-wrapper">
         <button id="submit-btn" onclick="submitExam()">পরীক্ষা শেষ করো ও ফলাফল দেখো</button>
       </div>
@@ -62,6 +62,7 @@
 
   </div>
 
-  <script src="script.js"></script>
+  <!-- type="module" যুক্ত করা হয়েছে -->
+  <script type="module" src="script.js"></script>
 </body>
 </html>
