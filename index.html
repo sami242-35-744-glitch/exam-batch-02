@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>মেডিকেল  - ২</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ================= START SCREEN ================= -->
+  <div id="start-screen" class="card-box">
+    <div class="header-tag">Exam 02</div>
+    <h1>মেডিকেল ও ভার্সিটি মডেল টেস্ট</h1>
+    <p class="sub-title">পদার্থ, রসায়ন, জীববিজ্ঞান এবং ইংরেজি/সাধারণ জ্ঞান</p>
+    
+    <div class="input-group">
+      <label for="student-name">পরীক্ষার্থীর নাম লিখুন <span style="color:red;">*</span></label>
+      <input type="text" id="student-name" placeholder="আপনার পূর্ণ নাম দিন..." autocomplete="off">
+      <div id="name-error" class="error-msg">⚠️ পরীক্ষা শুরু করার আগে আপনার নাম প্রদান করা বাধ্যতামূলক!</div>
+    </div>
+
+    <div class="instructions">
+      <h3>📌 পরীক্ষার নিয়মাবলী:</h3>
+      <ul>
+        <li>মোট প্রশ্ন: <strong>১০০ টি</strong></li>
+        <li>প্রতিটি সঠিক উত্তরের জন্য: <strong>+১ নম্বর</strong></li>
+        <li>প্রতিটি ভুল উত্তরের জন্য: <strong>-০.২৫ নম্বর</strong> (নেগেটিভ মার্কিং)</li>
+        <li>নির্দিষ্ট বিষয় বা টাইপ ফিল্টার করে উত্তর প্র্যাকটিস করতে পারবেন।</li>
+      </ul>
+    </div>
+
+    <button class="btn btn-primary" onclick="startExam()">পরীক্ষা শুরু করুন 🚀</button>
+  </div>
+
+
+  <!-- ================= QUIZ INTERFACE ================= -->
+  <div id="quiz-interface" style="display: none;">
+    
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div>
+        <h2>মডেল টেস্ট - ০২</h2>
+        <p>পরীক্ষার্থী: <strong id="display-student-name" class="highlight-name"></strong></p>
+      </div>
+      <button class="btn btn-submit-top" onclick="submitExam()">পরীক্ষা শেষ করুন 🏁</button>
+    </header>
+
+    <!-- Results Display Section -->
+    <div id="result-container" style="display: none;"></div>
+
+    <!-- Filter Bar -->
+    <div class="filter-card">
+      <div class="filter-title">🔍 বিষয় ও প্রশ্ন ফিল্টার:</div>
+      <div class="filter-buttons">
+        <button class="filter-btn active" onclick="setFilter('ALL', 'ALL', this)">সব প্রশ্ন (১০০)</button>
+        <button class="filter-btn" onclick="setFilter('Biology', 'ALL', this)">biology (জীববিজ্ঞান)</button>
+        <button class="filter-btn" onclick="setFilter('Physics', 'ALL', this)">physics (পদার্থ)</button>
+        <button class="filter-btn" onclick="setFilter('Chemistry', 'ALL', this)">chemistry (রসায়ন)</button>
+        <button class="filter-btn" onclick="setFilter('English/GK', 'ALL', this)">English & GK</button>
+        <button class="filter-btn math-btn" onclick="setFilter('ALL', 'Math', this)">🧮 কেবল Math</button>
+        <button class="filter-btn theory-btn" onclick="setFilter('ALL', 'Theory', this)">📖 কেবল Theory</button>
+      </div>
+    </div>
+
+    <!-- Questions Container -->
+    <div id="quiz-container"></div>
+
+    <!-- Bottom Submit Button -->
+    <div class="bottom-action">
+      <button class="btn btn-submit" onclick="submitExam()">উত্তরপত্র জমা দিন & ফলাফল দেখুন 📊</button>
+    </div>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
